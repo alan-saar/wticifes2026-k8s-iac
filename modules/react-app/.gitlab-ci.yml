@@ -1,0 +1,36 @@
+react-app:validate:
+  stage: validate
+  image:
+    name: ghcr.io/opentofu/opentofu:1.11.0
+    entrypoint: [""]
+  script:
+    - cd modules/react-app
+    - tofu init -backend=false
+    - tofu validate
+  rules:
+    - changes:
+        - modules/react-app/**/*
+
+react-app:publish:
+  stage: publish
+  image: curlimages/curl:8.14.1
+  variables:
+    MODULE_NAME: react-app
+    MODULE_SYSTEM: local
+    # pensei em usar o pipeline id para ir melhorando, mas podemos mudar para algo mais semantico
+    # MODULE_VERSION: 1.0.0
+    MODULE_VERSION: 1.0.${CI_PIPELINE_IID}
+  script:
+    - cd modules/react-app
+    # Package the module
+    - tar -cvzf ${MODULE_NAME}-${MODULE_SYSTEM}-${MODULE_VERSION}.tgz .
+    # Upload to GitLab Terraform Module Registry
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+           --upload-file ${MODULE_NAME}-${MODULE_SYSTEM}-${MODULE_VERSION}.tgz \
+           ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/terraform/modules/${MODULE_NAME}/${MODULE_SYSTEM}/${MODULE_VERSION}/file
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - modules/react-app/**/*
+      when: manual
